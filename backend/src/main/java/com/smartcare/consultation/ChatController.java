@@ -1,25 +1,49 @@
 package com.smartcare.consultation;
 
+import com.smartcare.config.ConflictException;
+import com.smartcare.config.ForbiddenException;
+import com.smartcare.config.NotFoundException;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Chat de la consultation en ligne (polling toutes les 3 secondes cote frontend).
+ * Chat de la consultation en ligne (polling cote frontend).
  * GET  /api/consultations/{appointmentId}/messages?after=0
- * POST /api/consultations/{appointmentId}/messages   body: { "contenu": "..." }
+ * POST /api/consultations/{appointmentId}/messages   body: { "content": "..." }
  *
  * Acces : seulement le patient ou le medecin du rendez-vous,
- * et seulement si le rendez-vous est EN_LIGNE et CONFIRME.
+ * et seulement si le rendez-vous est ONLINE et CONFIRMED.
  */
 @RestController
 @RequestMapping("/api/consultations/{appointmentId}/messages")
 public class ChatController {
+
+    private static final String SELECT_MESSAGES = """
+            SELECT m.id, m.content, m.sent_at, u.role AS sender_role,
+                   CASE WHEN u.role = 'DOCTOR' THEN d.first_name || ' ' || d.last_name
+                        ELSE p.first_name || ' ' || p.last_name END AS sender_name
+            FROM chat_messages m
+            JOIN users u        ON u.id = m.sender_user_id
+            LEFT JOIN doctors d  ON d.user_id = u.id
+            LEFT JOIN patients p ON p.user_id = u.id
+            """;
+
+    private static final RowMapper<MessageResponse> MAPPER = (rs, i) -> new MessageResponse(
+            rs.getLong("id"),
+            rs.getString("sender_name"),
+            rs.getString("sender_role"),
+            rs.getString("content"),
+            rs.getObject("sent_at", LocalDateTime.class));
 
     private final JdbcTemplate jdbc;
 
@@ -27,59 +51,74 @@ public class ChatController {
         this.jdbc = jdbc;
     }
 
-    public record MessageRequest(String contenu) {}
+    public record MessageRequest(@NotBlank @Size(max = 1000) String content) {}
 
-    /** Retourne PATIENT ou MEDECIN si l'utilisateur a le droit, sinon null. */
-    private String roleIfAllowed(Long appointmentId, String email) {
-        List<String> roles = jdbc.queryForList("""
-                SELECT CASE WHEN up.email = ? THEN 'PATIENT' ELSE 'MEDECIN' END
-                FROM rendez_vous r
-                JOIN patient pa  ON pa.id = r.patient_id
-                JOIN app_user up ON up.id = pa.user_id
-                JOIN medecin m   ON m.id = r.medecin_id
-                JOIN app_user um ON um.id = m.user_id
-                WHERE r.id = ? AND r.type = 'EN_LIGNE' AND r.statut = 'CONFIRME'
-                  AND (up.email = ? OR um.email = ?)
-                """, String.class, email, appointmentId, email, email);
-        return roles.isEmpty() ? null : roles.get(0);
+    public record MessageResponse(Long id, String senderName, String senderRole,
+                                  String content, LocalDateTime sentAt) {}
+
+    private record Access(Long consultationId, Long userId) {}
+
+    /** Verifie l'acces ; 404 / 403 / 409 via les exceptions partagees. */
+    private Access checkAccess(Long appointmentId, String email) {
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+                SELECT a.type, a.status, c.id AS consultation_id,
+                       pu.id AS patient_user_id, pu.email AS patient_email,
+                       du.id AS doctor_user_id, du.email AS doctor_email
+                FROM appointments a
+                JOIN patients pa  ON pa.id = a.patient_id
+                JOIN users pu     ON pu.id = pa.user_id
+                JOIN doctors d    ON d.id = a.doctor_id
+                JOIN users du     ON du.id = d.user_id
+                LEFT JOIN consultations c ON c.appointment_id = a.id
+                WHERE a.id = ?
+                """, appointmentId);
+
+        if (rows.isEmpty()) {
+            throw new NotFoundException("Appointment not found");
+        }
+        Map<String, Object> r = rows.get(0);
+
+        Number userId;
+        if (email.equals(r.get("patient_email"))) {
+            userId = (Number) r.get("patient_user_id");
+        } else if (email.equals(r.get("doctor_email"))) {
+            userId = (Number) r.get("doctor_user_id");
+        } else {
+            throw new ForbiddenException("Access denied");
+        }
+
+        if (!"ONLINE".equals(r.get("type"))) {
+            throw new ConflictException("Appointment is not ONLINE");
+        }
+        if (!"CONFIRMED".equals(r.get("status"))) {
+            throw new ConflictException("Appointment is not CONFIRMED");
+        }
+        if (r.get("consultation_id") == null) {
+            throw new NotFoundException("Consultation not started yet");
+        }
+        return new Access(((Number) r.get("consultation_id")).longValue(), userId.longValue());
     }
 
     @GetMapping
-    public ResponseEntity<?> list(@PathVariable Long appointmentId,
-                                  @RequestParam(defaultValue = "0") long after,
-                                  Authentication auth) {
-        if (roleIfAllowed(appointmentId, auth.getName()) == null) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(Map.of("error", "Acces refuse"));
-        }
-        List<Map<String, Object>> messages = jdbc.queryForList("""
-                SELECT id, sender_role, contenu, created_at
-                FROM chat_message
-                WHERE rendez_vous_id = ? AND id > ?
-                ORDER BY id
-                """, appointmentId, after);
-        return ResponseEntity.ok(messages);
+    public List<MessageResponse> list(@PathVariable Long appointmentId,
+                                      @RequestParam(defaultValue = "0") long after,
+                                      Authentication auth) {
+        Access access = checkAccess(appointmentId, auth.getName());
+        return jdbc.query(SELECT_MESSAGES + " WHERE m.consultation_id = ? AND m.id > ? ORDER BY m.id",
+                MAPPER, access.consultationId(), after);
     }
 
     @PostMapping
-    public ResponseEntity<?> send(@PathVariable Long appointmentId,
-                                  @RequestBody MessageRequest body,
-                                  Authentication auth) {
-        String role = roleIfAllowed(appointmentId, auth.getName());
-        if (role == null) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(Map.of("error", "Acces refuse"));
-        }
-        if (body == null || body.contenu() == null || body.contenu().isBlank()
-                || body.contenu().length() > 1000) {
-            return ResponseEntity.badRequest()
-                    .body(Map.of("error", "Message vide ou trop long (max 1000 caracteres)"));
-        }
-        Map<String, Object> saved = jdbc.queryForMap("""
-                INSERT INTO chat_message (rendez_vous_id, sender_role, contenu)
+    @ResponseStatus(HttpStatus.CREATED)
+    public MessageResponse send(@PathVariable Long appointmentId,
+                                @Valid @RequestBody MessageRequest body,
+                                Authentication auth) {
+        Access access = checkAccess(appointmentId, auth.getName());
+        Long id = jdbc.queryForObject("""
+                INSERT INTO chat_messages (consultation_id, sender_user_id, content)
                 VALUES (?, ?, ?)
-                RETURNING id, sender_role, contenu, created_at
-                """, appointmentId, role, body.contenu().trim());
-        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+                RETURNING id
+                """, Long.class, access.consultationId(), access.userId(), body.content().trim());
+        return jdbc.queryForObject(SELECT_MESSAGES + " WHERE m.id = ?", MAPPER, id);
     }
 }
