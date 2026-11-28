@@ -1,36 +1,45 @@
 -- Smart Care - seed.sql (owner: Dev 3)
--- Mot de passe de tous les comptes : Password123 (BCrypt)
+-- Mots de passe (hashes BCrypt fournis par Arij, PR #10) :
+--   patient@smartcare.tn  -> Patient123!
+--   doctor1/doctor2       -> Doctor123!
+--   admin@smartcare.tn    -> Admin123!
+-- A executer apres schema.sql (base vide : les ids partent de 1).
 
-INSERT INTO app_user (email, password_hash, role) VALUES
- ('patient@smartcare.tn', '$2a$10$wKbvRSEjysyJBtuWtXWt0OMnUDAW7iYMglurjNFGTLszDIKm5r4Xq', 'PATIENT'),
- ('autre.patient@smartcare.tn', '$2a$10$wKbvRSEjysyJBtuWtXWt0OMnUDAW7iYMglurjNFGTLszDIKm5r4Xq', 'PATIENT'),
- ('dr.ben.salah@smartcare.tn', '$2a$10$wKbvRSEjysyJBtuWtXWt0OMnUDAW7iYMglurjNFGTLszDIKm5r4Xq', 'MEDECIN'),
- ('dr.trabelsi@smartcare.tn', '$2a$10$wKbvRSEjysyJBtuWtXWt0OMnUDAW7iYMglurjNFGTLszDIKm5r4Xq', 'MEDECIN'),
- ('dr.gharbi@smartcare.tn', '$2a$10$wKbvRSEjysyJBtuWtXWt0OMnUDAW7iYMglurjNFGTLszDIKm5r4Xq', 'MEDECIN');
+INSERT INTO users (email, password_hash, role) VALUES
+ ('patient@smartcare.tn', '$2a$10$dFQJ0XcoUW3C7Sz8RqAASucQWMTjiUUVqM6vhM1/G7FAWyk4KUYEy', 'PATIENT'),
+ ('doctor1@smartcare.tn', '$2a$10$qroCHMJJHCuO0OVR/eOi/utSm8nZTR6GOnBHlDqe5DvjiB.Rltf2C', 'DOCTOR'),
+ ('doctor2@smartcare.tn', '$2a$10$qroCHMJJHCuO0OVR/eOi/utSm8nZTR6GOnBHlDqe5DvjiB.Rltf2C', 'DOCTOR'),
+ ('admin@smartcare.tn',   '$2a$10$KUMS7bD6JEAc7FbW608hcOMd8XYDCRvrQa02SL8mT2iKHOeBRJb..', 'ADMIN');
 
-INSERT INTO specialite (nom) VALUES ('Médecine générale'), ('Cardiologie'), ('Dermatologie');
+INSERT INTO specialties (name) VALUES ('Médecine générale'), ('Cardiologie'), ('Dermatologie');
 
-INSERT INTO patient (user_id, nom, prenom, cin, date_naissance, telephone, adresse, groupe_sanguin, antecedents, allergies) VALUES
- (1, 'Amri', 'Sara', '12345678', '2000-05-14', '22123456', 'Sidi Bouzid', 'O+', 'Asthme léger', 'Pénicilline'),
- (2, 'Jlassi', 'Omar', '87654321', '1995-09-02', '98123456', 'Sfax', 'A+', NULL, NULL);
+INSERT INTO patients (user_id, first_name, last_name, cin, birth_date, phone, address, blood_type, medical_history, allergies) VALUES
+ (1, 'Sara', 'Amri', '12345678', '2000-05-14', '22123456', 'Sidi Bouzid', 'O+', 'Asthme léger', 'Pénicilline');
 
-INSERT INTO medecin (user_id, nom, prenom, specialite_id) VALUES
- (3, 'Ben Salah', 'Karim', 1),
- (4, 'Trabelsi', 'Leila', 2),
- (5, 'Gharbi', 'Nizar', 3);
+INSERT INTO doctors (user_id, first_name, last_name, specialty_id) VALUES
+ (2, 'Karim', 'Ben Salah', 1),
+ (3, 'Leila', 'Trabelsi', 2);
 
-INSERT INTO rendez_vous (patient_id, medecin_id, date_heure, type, statut, motif, room_name) VALUES
- (1, 1, NOW() + INTERVAL '2 days', 'EN_LIGNE',   'EN_ATTENTE', 'Fièvre persistante', 'smartcare-3f6c1d9e-5b7a-4c2e-9a11-0d2b8f4e7a01'),
- (1, 2, NOW() + INTERVAL '3 days', 'EN_LIGNE',   'CONFIRME',   'Contrôle cardiaque', 'smartcare-8a42b7c0-1e5d-4f93-b6a2-7c9d3e1f5b02'),
- (1, 3, NOW() - INTERVAL '5 days', 'PRESENTIEL', 'ANNULE',     'Éruption cutanée', NULL),
- (1, 1, NOW() - INTERVAL '10 days','PRESENTIEL', 'TERMINE',    'Consultation générale', NULL);
+-- 1: PENDING | 2: ONLINE + CONFIRMED | 3: CANCELLED | 4: DONE
+INSERT INTO appointments (patient_id, doctor_id, date_time, type, status, reason) VALUES
+ (1, 1, NOW() + INTERVAL '2 days',  'IN_PERSON', 'PENDING',   'Fièvre persistante'),
+ (1, 2, NOW() + INTERVAL '3 days',  'ONLINE',    'CONFIRMED', 'Contrôle cardiaque'),
+ (1, 2, NOW() - INTERVAL '5 days',  'IN_PERSON', 'CANCELLED', 'Palpitations'),
+ (1, 1, NOW() - INTERVAL '10 days', 'IN_PERSON', 'DONE',      'Consultation générale');
 
-INSERT INTO dossier_medical (patient_id, diagnostic, observations) VALUES
- (1, 'Rhinopharyngite virale', 'Repos, hydratation. Contrôle si fièvre > 3 jours.'),
- (2, NULL, NULL);
+-- Pas de consultation pour le RDV 2 : GET /api/consultations/2/room la crée (room_name UUID).
+INSERT INTO consultations (appointment_id, started_at, ended_at, diagnosis, notes, requested_exams) VALUES
+ (4, NOW() - INTERVAL '10 days', NOW() - INTERVAL '10 days' + INTERVAL '25 minutes',
+  'Rhinopharyngite virale',
+  'Repos, hydratation. Contrôle si fièvre > 3 jours.',
+  'NFS, CRP');
 
-INSERT INTO prescription (patient_id, medecin_id, rendez_vous_id, medicaments, posologie, remarques) VALUES
- (1, 1, 4, 'Paracétamol 1 g', '1 comprimé toutes les 8 heures pendant 3 jours', 'Ne pas dépasser 3 g par jour');
+INSERT INTO prescriptions (consultation_id, issued_at, instructions) VALUES
+ (1, NOW() - INTERVAL '10 days', 'Ne pas dépasser 3 g de paracétamol par jour.');
 
-INSERT INTO chat_message (rendez_vous_id, sender_role, contenu) VALUES
- (2, 'MEDECIN', 'Bonjour, je vous retrouve dans la salle vidéo.');
+INSERT INTO prescription_items (prescription_id, medication, dosage, frequency, duration) VALUES
+ (1, 'Paracétamol', '1 g',   '1 comprimé toutes les 8 heures', '3 jours'),
+ (1, 'Sérum physiologique', '2 gouttes par narine', '3 fois par jour', '5 jours');
+
+INSERT INTO chat_messages (appointment_id, sender_role, content) VALUES
+ (2, 'DOCTOR', 'Bonjour, je vous retrouve dans la salle vidéo.');
