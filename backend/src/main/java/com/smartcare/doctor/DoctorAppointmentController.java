@@ -1,7 +1,15 @@
-package com.smartcare.doctor; // adapte le package a celui du projet
+package com.smartcare.doctor;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import com.smartcare.appointment.Appointment;
+import com.smartcare.appointment.AppointmentRepository;
+import com.smartcare.config.ConflictException;
+import com.smartcare.config.NotFoundException;
+import com.smartcare.consultation.Consultation;
+import com.smartcare.consultation.ConsultationRepository;
+import com.smartcare.consultation.RoomResponse;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -9,66 +17,104 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 /**
- * Endpoint de DEMO : le medecin confirme / annule / termine un rendez-vous.
- * PATCH /api/medecins/me/appointments/{id}/status   body: { "status": "CONFIRME" }
- *
- * Utilise JdbcTemplate pour ne pas dependre des entites JPA de Dev 2.
+ * Endpoints medecin (v3) :
+ * PATCH /api/doctor/appointments/{id}/status  body: { "status": "CONFIRMED" }
+ * GET   /api/doctor/appointments/{id}/room    -> { "jitsiUrl": "..." }
  */
 @RestController
-@RequestMapping("/api/medecins/me/appointments")
+@RequestMapping("/api/doctor/appointments")
 public class DoctorAppointmentController {
 
-    private static final Set<String> ALLOWED = Set.of("CONFIRME", "ANNULE", "TERMINE");
+    private static final String JITSI_BASE = "https://meet.jit.si/";
 
     // transitions autorisees : statut actuel -> statuts possibles
     private static final Map<String, Set<String>> TRANSITIONS = Map.of(
-            "EN_ATTENTE", Set.of("CONFIRME", "ANNULE"),
-            "CONFIRME", Set.of("TERMINE", "ANNULE")
+            "PENDING", Set.of("CONFIRMED", "CANCELLED"),
+            "CONFIRMED", Set.of("DONE", "CANCELLED")
     );
 
     private final JdbcTemplate jdbc;
+    private final AppointmentRepository appointmentRepository;
+    private final ConsultationRepository consultationRepository;
 
-    public DoctorAppointmentController(JdbcTemplate jdbc) {
+    public DoctorAppointmentController(JdbcTemplate jdbc,
+                                       AppointmentRepository appointmentRepository,
+                                       ConsultationRepository consultationRepository) {
         this.jdbc = jdbc;
+        this.appointmentRepository = appointmentRepository;
+        this.consultationRepository = consultationRepository;
     }
 
-    public record StatusRequest(String status) {}
+    public record StatusRequest(
+            @NotBlank
+            @Pattern(regexp = "CONFIRMED|CANCELLED|DONE",
+                    message = "must be CONFIRMED, CANCELLED or DONE")
+            String status) {}
+
+    public record StatusResponse(Long id, String status) {}
 
     @PatchMapping("/{id}/status")
-    public ResponseEntity<?> updateStatus(@PathVariable Long id,
-                                          @RequestBody StatusRequest body,
-                                          Authentication auth) {
-        // 1. statut demande valide ?
-        if (body == null || body.status() == null || !ALLOWED.contains(body.status())) {
-            return ResponseEntity.badRequest()
-                    .body(Map.of("error", "status doit etre CONFIRME, ANNULE ou TERMINE"));
-        }
-
-        // 2. le rendez-vous existe et appartient a CE medecin ? (auth.getName() = email)
+    public StatusResponse updateStatus(@PathVariable Long id,
+                                       @Valid @RequestBody StatusRequest body,
+                                       Authentication auth) {
+        // le rendez-vous existe et appartient a CE medecin ? (auth.getName() = email)
         List<String> current = jdbc.queryForList("""
-                SELECT r.statut
-                FROM rendez_vous r
-                JOIN medecin m   ON m.id = r.medecin_id
-                JOIN app_user u  ON u.id = m.user_id
-                WHERE r.id = ? AND u.email = ?
+                SELECT a.status
+                FROM appointments a
+                JOIN doctors d ON d.id = a.doctor_id
+                JOIN users u   ON u.id = d.user_id
+                WHERE a.id = ? AND u.email = ?
                 """, String.class, id, auth.getName());
 
         if (current.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(Map.of("error", "Rendez-vous introuvable"));
+            throw new NotFoundException("Appointment not found");
         }
 
-        // 3. transition permise ?
         String from = current.get(0);
         if (!TRANSITIONS.getOrDefault(from, Set.of()).contains(body.status())) {
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(Map.of("error", "Transition impossible : " + from + " -> " + body.status()));
+            throw new ConflictException("Invalid transition: " + from + " -> " + body.status());
         }
 
-        // 4. mise a jour
-        jdbc.update("UPDATE rendez_vous SET statut = ? WHERE id = ?", body.status(), id);
-        return ResponseEntity.ok(Map.of("id", id, "status", body.status()));
+        jdbc.update("UPDATE appointments SET status = ? WHERE id = ?", body.status(), id);
+        return new StatusResponse(id, body.status());
+    }
+
+    @GetMapping("/{id}/room")
+    public RoomResponse room(@PathVariable Long id, Authentication auth) {
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+                SELECT a.type, a.status
+                FROM appointments a
+                JOIN doctors d ON d.id = a.doctor_id
+                JOIN users u   ON u.id = d.user_id
+                WHERE a.id = ? AND u.email = ?
+                """, id, auth.getName());
+
+        if (rows.isEmpty()) {
+            throw new NotFoundException("Appointment not found");
+        }
+        if (!"ONLINE".equals(rows.get(0).get("type"))) {
+            throw new ConflictException("Appointment is not ONLINE");
+        }
+        if (!"CONFIRMED".equals(rows.get(0).get("status"))) {
+            throw new ConflictException("Appointment is not CONFIRMED");
+        }
+
+        // meme salle que celle du patient (consultations.room_name)
+        Consultation c = consultationRepository.findByAppointmentId(id).orElseGet(() -> {
+            Appointment a = appointmentRepository.findById(id)
+                    .orElseThrow(() -> new NotFoundException("Appointment not found"));
+            Consultation n = new Consultation();
+            n.setAppointment(a);
+            n.setRoomName("smartcare-" + UUID.randomUUID());
+            return consultationRepository.save(n);
+        });
+        if (c.getRoomName() == null) {
+            c.setRoomName("smartcare-" + UUID.randomUUID());
+            consultationRepository.save(c);
+        }
+        return new RoomResponse(JITSI_BASE + c.getRoomName());
     }
 }
