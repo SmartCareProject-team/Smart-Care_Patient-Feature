@@ -1,134 +1,115 @@
-package com.smartcare.prescription;
+-- Smart Care - schema.sql (source of truth, owner: Dev 3)
+-- Aligne sur le PDF v3 (section 6.2) et sur les entites JPA de develop.
+-- spring.jpa.hibernate.ddl-auto=validate => tables/colonnes/types doivent correspondre.
 
-import com.lowagie.text.Document;
-import com.lowagie.text.Element;
-import com.lowagie.text.Font;
-import com.lowagie.text.PageSize;
-import com.lowagie.text.Paragraph;
-import com.lowagie.text.pdf.PdfWriter;
-import com.smartcare.config.NotFoundException;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+-- Anciennes tables (schema v2, noms francais)
+DROP TABLE IF EXISTS chat_message CASCADE;
+DROP TABLE IF EXISTS prescription CASCADE;
+DROP TABLE IF EXISTS dossier_medical CASCADE;
+DROP TABLE IF EXISTS rendez_vous CASCADE;
+DROP TABLE IF EXISTS medecin CASCADE;
+DROP TABLE IF EXISTS patient CASCADE;
+DROP TABLE IF EXISTS specialite CASCADE;
+DROP TABLE IF EXISTS app_user CASCADE;
 
-import java.io.ByteArrayOutputStream;
-import java.sql.Timestamp;
-import java.time.format.DateTimeFormatter;
-import java.util.List;
-import java.util.Map;
+-- Tables v3
+DROP TABLE IF EXISTS chat_messages CASCADE;
+DROP TABLE IF EXISTS prescription_items CASCADE;
+DROP TABLE IF EXISTS prescriptions CASCADE;
+DROP TABLE IF EXISTS consultations CASCADE;
+DROP TABLE IF EXISTS appointments CASCADE;
+DROP TABLE IF EXISTS patients CASCADE;
+DROP TABLE IF EXISTS doctors CASCADE;
+DROP TABLE IF EXISTS specialties CASCADE;
+DROP TABLE IF EXISTS users CASCADE;
 
-/**
- * GET /api/patients/me/prescriptions/{id}/pdf
- * Genere l'ordonnance en PDF. Seul le patient proprietaire peut la telecharger.
- */
-@RestController
-@RequestMapping("/api/patients/me/prescriptions")
-public class PrescriptionPdfController {
+CREATE TABLE users (
+    id            BIGSERIAL PRIMARY KEY,
+    email         VARCHAR(255) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    role          VARCHAR(255) NOT NULL CHECK (role IN ('PATIENT', 'DOCTOR', 'ADMIN')),
+    created_at    TIMESTAMP    NOT NULL DEFAULT NOW()
+);
 
-    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+CREATE TABLE specialties (
+    id   BIGSERIAL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL UNIQUE
+);
 
-    private final JdbcTemplate jdbc;
+CREATE TABLE doctors (
+    id           BIGSERIAL PRIMARY KEY,
+    user_id      BIGINT       NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+    first_name   VARCHAR(255) NOT NULL,
+    last_name    VARCHAR(255) NOT NULL,
+    specialty_id BIGINT       NOT NULL REFERENCES specialties(id)
+);
 
-    public PrescriptionPdfController(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
-    }
+CREATE TABLE patients (
+    id              BIGSERIAL PRIMARY KEY,
+    user_id         BIGINT       NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+    first_name      VARCHAR(255) NOT NULL,
+    last_name       VARCHAR(255) NOT NULL,
+    cin             VARCHAR(255) NOT NULL UNIQUE,
+    birth_date      DATE,
+    phone           VARCHAR(255),
+    address         VARCHAR(255),
+    blood_type      VARCHAR(255) CHECK (blood_type IN ('A+','A-','B+','B-','AB+','AB-','O+','O-')),
+    medical_history TEXT,
+    allergies       TEXT,
+    created_at      TIMESTAMP    NOT NULL DEFAULT NOW()
+);
 
-    @GetMapping("/{id}/pdf")
-    public ResponseEntity<byte[]> downloadPdf(@PathVariable Long id, Authentication auth) throws Exception {
-        // auth.getName() = email du patient connecte
-        List<Map<String, Object>> rows = jdbc.queryForList("""
-                SELECT p.id, p.issued_at, p.instructions,
-                       pa.first_name AS patient_first, pa.last_name AS patient_last, pa.cin,
-                       d.first_name AS doctor_first, d.last_name AS doctor_last,
-                       s.name AS specialty
-                FROM prescriptions p
-                JOIN consultations c ON c.id = p.consultation_id
-                JOIN appointments a  ON a.id = c.appointment_id
-                JOIN patients pa     ON pa.id = a.patient_id
-                JOIN users u         ON u.id = pa.user_id
-                JOIN doctors d       ON d.id = a.doctor_id
-                JOIN specialties s   ON s.id = d.specialty_id
-                WHERE p.id = ? AND u.email = ?
-                """, id, auth.getName());
+CREATE TABLE appointments (
+    id         BIGSERIAL PRIMARY KEY,
+    patient_id BIGINT       NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+    doctor_id  BIGINT       NOT NULL REFERENCES doctors(id),
+    date_time  TIMESTAMP    NOT NULL,
+    type       VARCHAR(255) NOT NULL CHECK (type IN ('IN_PERSON', 'ONLINE')),
+    status     VARCHAR(255) NOT NULL DEFAULT 'PENDING'
+               CHECK (status IN ('PENDING', 'CONFIRMED', 'CANCELLED', 'DONE')),
+    reason     VARCHAR(255),
+    created_at TIMESTAMP    NOT NULL DEFAULT NOW()
+);
 
-        if (rows.isEmpty()) {
-            throw new NotFoundException("Prescription not found");
-        }
-        Map<String, Object> r = rows.get(0);
+-- Remplace dossier_medical : diagnostic, notes et examens sont portes par la consultation.
+-- room_name = smartcare-<uuid>, jamais l'id du rendez-vous.
+CREATE TABLE consultations (
+    id              BIGSERIAL PRIMARY KEY,
+    appointment_id  BIGINT NOT NULL UNIQUE REFERENCES appointments(id) ON DELETE CASCADE,
+    room_name       VARCHAR(255) UNIQUE,
+    started_at      TIMESTAMP,
+    ended_at        TIMESTAMP,
+    diagnosis       TEXT,
+    notes           TEXT,
+    requested_exams TEXT
+);
 
-        List<Map<String, Object>> items = jdbc.queryForList("""
-                SELECT medication, dosage, frequency, duration
-                FROM prescription_items
-                WHERE prescription_id = ?
-                ORDER BY id
-                """, id);
+CREATE TABLE prescriptions (
+    id              BIGSERIAL PRIMARY KEY,
+    consultation_id BIGINT    NOT NULL UNIQUE REFERENCES consultations(id) ON DELETE CASCADE,
+    issued_at       TIMESTAMP NOT NULL DEFAULT NOW(),
+    instructions    TEXT
+);
 
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        Document doc = new Document(PageSize.A4, 50, 50, 50, 50);
-        PdfWriter.getInstance(doc, out);
-        doc.open();
+CREATE TABLE prescription_items (
+    id              BIGSERIAL PRIMARY KEY,
+    prescription_id BIGINT       NOT NULL REFERENCES prescriptions(id) ON DELETE CASCADE,
+    medication      VARCHAR(255) NOT NULL,
+    dosage          VARCHAR(255),
+    frequency       VARCHAR(255),
+    duration        VARCHAR(255)
+);
 
-        Font titleFont = new Font(Font.HELVETICA, 20, Font.BOLD);
-        Font boldFont = new Font(Font.HELVETICA, 12, Font.BOLD);
-        Font normalFont = new Font(Font.HELVETICA, 12, Font.NORMAL);
+CREATE TABLE chat_messages (
+    id             BIGSERIAL PRIMARY KEY,
+    consultation_id BIGINT    NOT NULL REFERENCES consultations(id) ON DELETE CASCADE,
+    sender_user_id  BIGINT    NOT NULL REFERENCES users(id),
+    content         TEXT      NOT NULL,
+    sent_at         TIMESTAMP NOT NULL DEFAULT NOW()
+);
 
-        Paragraph title = new Paragraph("Smart Care - Ordonnance", titleFont);
-        title.setAlignment(Element.ALIGN_CENTER);
-        title.setSpacingAfter(20);
-        doc.add(title);
-
-        doc.add(new Paragraph("Date : " + formatDate(r.get("issued_at")), normalFont));
-        doc.add(new Paragraph("Medecin : Dr " + r.get("doctor_first") + " " + r.get("doctor_last")
-                + " (" + r.get("specialty") + ")", normalFont));
-        doc.add(new Paragraph("Patient : " + r.get("patient_first") + " " + r.get("patient_last")
-                + "   CIN : " + nullToDash(r.get("cin")), normalFont));
-
-        Paragraph head = new Paragraph("Medicaments", boldFont);
-        head.setSpacingBefore(15);
-        doc.add(head);
-        if (items.isEmpty()) {
-            doc.add(new Paragraph("-", normalFont));
-        }
-        for (Map<String, Object> item : items) {
-            Paragraph name = new Paragraph("- " + item.get("medication"), boldFont);
-            name.setSpacingBefore(6);
-            doc.add(name);
-            Paragraph details = new Paragraph(
-                    "Dosage : " + nullToDash(item.get("dosage"))
-                            + "   Frequence : " + nullToDash(item.get("frequency"))
-                            + "   Duree : " + nullToDash(item.get("duration")),
-                    normalFont);
-            details.setIndentationLeft(15);
-            doc.add(details);
-        }
-
-        Paragraph instructionsHead = new Paragraph("Instructions", boldFont);
-        instructionsHead.setSpacingBefore(15);
-        doc.add(instructionsHead);
-        doc.add(new Paragraph(nullToDash(r.get("instructions")), normalFont));
-
-        doc.close();
-
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=prescription-" + id + ".pdf")
-                .contentType(MediaType.APPLICATION_PDF)
-                .body(out.toByteArray());
-    }
-
-    private String formatDate(Object value) {
-        if (value instanceof Timestamp ts) {
-            return ts.toLocalDateTime().format(DATE_FORMAT);
-        }
-        return nullToDash(value);
-    }
-
-    private String nullToDash(Object o) {
-        return o == null ? "-" : o.toString();
-    }
-}
+CREATE INDEX idx_appointments_patient ON appointments(patient_id);
+CREATE INDEX idx_appointments_doctor  ON appointments(doctor_id);
+CREATE INDEX idx_appointments_status  ON appointments(status);
+CREATE INDEX idx_items_prescription   ON prescription_items(prescription_id);
+CREATE INDEX idx_chat_consultation    ON chat_messages(consultation_id, id);
