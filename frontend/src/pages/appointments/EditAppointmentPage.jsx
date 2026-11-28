@@ -53,8 +53,7 @@ export default function EditAppointmentPage() {
         {back}
       </div>
     );
-  }
-  if (!appointment) {
+  }if (appointment.status !== 'PENDING') {
     return <div className="appointments-page"><p>Loading...</p></div>;
   }
   if (appointment.status !== 'EN_ATTENTE') {

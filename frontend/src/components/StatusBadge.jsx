@@ -1,12 +1,14 @@
+import { STATUS_LABELS } from '../constants/labels';
+
 const STYLES = {
-  EN_ATTENTE: { label: 'Pending', background: '#fefcbf', color: '#744210' },
-  CONFIRME: { label: 'Confirmed', background: '#c6f6d5', color: '#22543d' },
-  ANNULE: { label: 'Cancelled', background: '#fed7d7', color: '#822727' },
-  TERMINE: { label: 'Completed', background: '#e2e8f0', color: '#2d3748' },
+  PENDING: { background: '#fefcbf', color: '#744210' },
+  CONFIRMED: { background: '#c6f6d5', color: '#22543d' },
+  CANCELLED: { background: '#fed7d7', color: '#822727' },
+  DONE: { background: '#e2e8f0', color: '#2d3748' },
 };
 
 export default function StatusBadge({ status }) {
-  const s = STYLES[status] || { label: status, background: '#e2e8f0', color: '#2d3748' };
+  const s = STYLES[status] || { background: '#e2e8f0', color: '#2d3748' };
   return (
     <span
       style={{
@@ -19,7 +21,7 @@ export default function StatusBadge({ status }) {
         color: s.color,
       }}
     >
-      {s.label}
+      {STATUS_LABELS[status] ?? status}
     </span>
   );
 }

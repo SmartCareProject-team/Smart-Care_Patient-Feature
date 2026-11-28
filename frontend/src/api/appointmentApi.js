@@ -2,28 +2,28 @@ import api from './axiosClient';
 import { USE_MOCK } from './config';
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const MOCK_KEY = 'mockAppointments';
+const MOCK_KEY = 'mockAppointmentsV3';
 
-const MOCK_SPECIALITES = [
-  { id: 1, nom: 'Cardiology' },
-  { id: 2, nom: 'Dermatology' },
-  { id: 3, nom: 'General medicine' },
+const MOCK_SPECIALTIES = [
+  { id: 1, name: 'Cardiology' },
+  { id: 2, name: 'Dermatology' },
+  { id: 3, name: 'General medicine' },
 ];
 
-const MOCK_MEDECINS = [
-  { id: 1, nom: 'Ben Ali', prenom: 'Sami', specialiteId: 1 },
-  { id: 2, nom: 'Trabelsi', prenom: 'Leila', specialiteId: 2 },
-  { id: 3, nom: 'Gharbi', prenom: 'Karim', specialiteId: 3 },
-  { id: 4, nom: 'Mansour', prenom: 'Nadia', specialiteId: 3 },
+const MOCK_DOCTORS = [
+  { id: 1, lastName: 'Ben Ali', firstName: 'Sami', specialtyId: 1 },
+  { id: 2, lastName: 'Trabelsi', firstName: 'Leila', specialtyId: 2 },
+  { id: 3, lastName: 'Gharbi', firstName: 'Karim', specialtyId: 3 },
+  { id: 4, lastName: 'Mansour', firstName: 'Nadia', specialtyId: 3 },
 ];
 
 // One appointment per status, like the seed data planned by the team
 function seed() {
   return [
-    { id: 1, medecinId: 1, specialiteId: 1, dateHeure: '2026-12-01T10:00:00', type: 'EN_LIGNE', motif: 'Follow-up', status: 'EN_ATTENTE' },
-    { id: 2, medecinId: 2, specialiteId: 2, dateHeure: '2026-12-03T14:30:00', type: 'PRESENTIEL', motif: 'Skin check', status: 'CONFIRME' },
-    { id: 3, medecinId: 3, specialiteId: 3, dateHeure: '2026-11-10T09:00:00', type: 'PRESENTIEL', motif: 'General check-up', status: 'TERMINE' },
-    { id: 4, medecinId: 3, specialiteId: 3, dateHeure: '2026-11-15T11:00:00', type: 'EN_LIGNE', motif: 'Headaches', status: 'ANNULE' },
+    { id: 1, doctorId: 1, specialtyId: 1, dateTime: '2026-12-01T10:00:00', type: 'ONLINE', reason: 'Follow-up', status: 'PENDING' },
+    { id: 2, doctorId: 2, specialtyId: 2, dateTime: '2026-12-03T14:30:00', type: 'IN_PERSON', reason: 'Skin check', status: 'CONFIRMED' },
+    { id: 3, doctorId: 3, specialtyId: 3, dateTime: '2026-11-10T09:00:00', type: 'IN_PERSON', reason: 'General check-up', status: 'DONE' },
+    { id: 4, doctorId: 3, specialtyId: 3, dateTime: '2026-11-15T11:00:00', type: 'ONLINE', reason: 'Headaches', status: 'CANCELLED' },
   ];
 }
 
@@ -40,12 +40,12 @@ function writeMock(list) {
 }
 
 function withNames(a) {
-  const m = MOCK_MEDECINS.find((x) => x.id === a.medecinId);
-  const s = MOCK_SPECIALITES.find((x) => x.id === a.specialiteId);
+  const d = MOCK_DOCTORS.find((x) => x.id === a.doctorId);
+  const s = MOCK_SPECIALTIES.find((x) => x.id === a.specialtyId);
   return {
     ...a,
-    medecinNom: m ? `Dr. ${m.prenom} ${m.nom}` : '',
-    specialiteNom: s ? s.nom : '',
+    doctorName: d ? `Dr. ${d.firstName} ${d.lastName}` : '',
+    specialtyName: s ? s.name : '',
   };
 }
 
@@ -63,21 +63,21 @@ function normalize(a) {
   return { ...a, status: a.status ?? a.statut };
 }
 
-export async function getSpecialites() {
+export async function getSpecialties() {
   if (USE_MOCK) {
     await wait(200);
-    return MOCK_SPECIALITES;
+    return MOCK_SPECIALTIES;
   }
-  const { data } = await api.get('/specialites');
+  const { data } = await api.get('/specialties');
   return data;
 }
 
-export async function getMedecins(specialiteId) {
+export async function getDoctors(specialtyId) {
   if (USE_MOCK) {
     await wait(200);
-    return MOCK_MEDECINS.filter((m) => String(m.specialiteId) === String(specialiteId));
+    return MOCK_DOCTORS.filter((d) => String(d.specialtyId) === String(specialtyId));
   }
-  const { data } = await api.get('/medecins', { params: { specialiteId } });
+  const { data } = await api.get('/doctors', { params: { specialtyId } });
   return data;
 }
 
@@ -86,7 +86,7 @@ export async function getAppointments() {
     await wait(300);
     return readMock()
       .map(withNames)
-      .sort((a, b) => b.dateHeure.localeCompare(a.dateHeure));
+      .sort((a, b) => b.dateTime.localeCompare(a.dateTime));
   }
   const { data } = await api.get('/patients/me/appointments');
   return data.map(normalize);
@@ -96,15 +96,15 @@ export async function createAppointment(payload) {
   if (USE_MOCK) {
     await wait(400);
     const list = readMock();
-    const medecin = MOCK_MEDECINS.find((m) => m.id === payload.medecinId);
+    const doctor = MOCK_DOCTORS.find((d) => d.id === payload.doctorId);
     const created = {
       id: Math.max(0, ...list.map((a) => a.id)) + 1,
-      medecinId: payload.medecinId,
-      specialiteId: medecin ? medecin.specialiteId : null,
-      dateHeure: payload.dateHeure,
+      doctorId: payload.doctorId,
+      specialtyId: doctor ? doctor.specialtyId : null,
+      dateTime: payload.dateTime,
       type: payload.type,
-      motif: payload.motif,
-      status: 'EN_ATTENTE',
+      reason: payload.reason,
+      status: 'PENDING',
     };
     writeMock([...list, created]);
     return withNames(created);
@@ -118,12 +118,12 @@ export async function updateAppointment(id, payload) {
     await wait(400);
     const list = readMock();
     const index = list.findIndex((a) => String(a.id) === String(id));
-    if (index === -1 || list[index].status !== 'EN_ATTENTE') throw conflict();
-    const medecin = MOCK_MEDECINS.find((m) => m.id === payload.medecinId);
+    if (index === -1 || list[index].status !== 'PENDING') throw conflict();
+    const doctor = MOCK_DOCTORS.find((d) => d.id === payload.doctorId);
     list[index] = {
       ...list[index],
       ...payload,
-      specialiteId: medecin ? medecin.specialiteId : list[index].specialiteId,
+      specialtyId: doctor ? doctor.specialtyId : list[index].specialtyId,
     };
     writeMock(list);
     return withNames(list[index]);
@@ -137,8 +137,8 @@ export async function cancelAppointment(id) {
     await wait(300);
     const list = readMock();
     const index = list.findIndex((a) => String(a.id) === String(id));
-    if (index === -1 || list[index].status !== 'EN_ATTENTE') throw conflict();
-    list[index] = { ...list[index], status: 'ANNULE' };
+    if (index === -1 || list[index].status !== 'PENDING') throw conflict();
+    list[index] = { ...list[index], status: 'CANCELLED' };
     writeMock(list);
     return withNames(list[index]);
   }

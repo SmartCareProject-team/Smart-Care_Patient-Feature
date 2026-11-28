@@ -1,38 +1,39 @@
 import { useEffect, useState } from 'react';
-import { getSpecialites, getMedecins } from '../../api/appointmentApi';
+import { getSpecialties, getDoctors } from '../../api/appointmentApi';
 import { getErrorMessage } from '../../api/authApi';
+import { TYPE_LABELS } from '../../constants/labels';
 import './appointments.css';
 
 export default function AppointmentForm({ initial, submitLabel, onSubmit, saving, error }) {
-  const [specialites, setSpecialites] = useState([]);
-  const [medecins, setMedecins] = useState([]);
+  const [specialties, setSpecialties] = useState([]);
+  const [doctors, setDoctors] = useState([]);
   const [localError, setLocalError] = useState('');
   const [form, setForm] = useState({
-    specialiteId: initial?.specialiteId ?? '',
-    medecinId: initial?.medecinId ?? '',
-    dateHeure: initial?.dateHeure ? initial.dateHeure.slice(0, 16) : '',
-    type: initial?.type ?? 'PRESENTIEL',
-    motif: initial?.motif ?? '',
+    specialtyId: initial?.specialtyId ?? '',
+    doctorId: initial?.doctorId ?? '',
+    dateTime: initial?.dateTime ? initial.dateTime.slice(0, 16) : '',
+    type: initial?.type ?? 'IN_PERSON',
+    reason: initial?.reason ?? '',
   });
 
   useEffect(() => {
-    getSpecialites()
-      .then(setSpecialites)
+    getSpecialties()
+      .then(setSpecialties)
       .catch((err) => setLocalError(getErrorMessage(err)));
   }, []);
 
   useEffect(() => {
-    if (!form.specialiteId) return;
-    getMedecins(form.specialiteId)
-      .then(setMedecins)
+    if (!form.specialtyId) return;
+    getDoctors(form.specialtyId)
+      .then(setDoctors)
       .catch((err) => setLocalError(getErrorMessage(err)));
-  }, [form.specialiteId]);
+  }, [form.specialtyId]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    if (name === 'specialiteId') {
-      setMedecins([]);
-      setForm({ ...form, specialiteId: value, medecinId: '' });
+    if (name === 'specialtyId') {
+      setDoctors([]);
+      setForm({ ...form, specialtyId: value, doctorId: '' });
     } else {
       setForm({ ...form, [name]: value });
     }
@@ -47,20 +48,20 @@ export default function AppointmentForm({ initial, submitLabel, onSubmit, saving
     e.preventDefault();
     setLocalError('');
 
-    if (!form.specialiteId || !form.medecinId || !form.dateHeure || !form.motif.trim()) {
+    if (!form.specialtyId || !form.doctorId || !form.dateTime || !form.reason.trim()) {
       setLocalError('Please fill in all the fields.');
       return;
     }
-    if (new Date(form.dateHeure) <= new Date()) {
+    if (new Date(form.dateTime) <= new Date()) {
       setLocalError('Please choose a date and time in the future.');
       return;
     }
 
     onSubmit({
-      medecinId: Number(form.medecinId),
-      dateHeure: form.dateHeure.length === 16 ? `${form.dateHeure}:00` : form.dateHeure,
+      doctorId: Number(form.doctorId),
+      dateTime: form.dateTime.length === 16 ? `${form.dateTime}:00` : form.dateTime,
       type: form.type,
-      motif: form.motif.trim(),
+      reason: form.reason.trim(),
     });
   };
 
@@ -70,11 +71,11 @@ export default function AppointmentForm({ initial, submitLabel, onSubmit, saving
     <form className="appointment-form" onSubmit={handleSubmit}>
       <label>
         Specialty
-        <select name="specialiteId" value={form.specialiteId} onChange={handleChange}>
+        <select name="specialtyId" value={form.specialtyId} onChange={handleChange}>
           <option value="">-- Select --</option>
-          {specialites.map((s) => (
+          {specialties.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.nom}
+              {s.name}
             </option>
           ))}
         </select>
@@ -83,15 +84,15 @@ export default function AppointmentForm({ initial, submitLabel, onSubmit, saving
       <label>
         Doctor
         <select
-          name="medecinId"
-          value={form.medecinId}
+          name="doctorId"
+          value={form.doctorId}
           onChange={handleChange}
-          disabled={!form.specialiteId}
+          disabled={!form.specialtyId}
         >
           <option value="">-- Select --</option>
-          {medecins.map((m) => (
-            <option key={m.id} value={m.id}>
-              Dr. {m.prenom} {m.nom}
+          {doctors.map((d) => (
+            <option key={d.id} value={d.id}>
+              Dr. {d.firstName} {d.lastName}
             </option>
           ))}
         </select>
@@ -101,8 +102,8 @@ export default function AppointmentForm({ initial, submitLabel, onSubmit, saving
         Date and time
         <input
           type="datetime-local"
-          name="dateHeure"
-          value={form.dateHeure}
+          name="dateTime"
+          value={form.dateTime}
           min={minDate}
           onChange={handleChange}
         />
@@ -111,14 +112,14 @@ export default function AppointmentForm({ initial, submitLabel, onSubmit, saving
       <label>
         Type
         <select name="type" value={form.type} onChange={handleChange}>
-          <option value="PRESENTIEL">In person</option>
-          <option value="EN_LIGNE">Online</option>
+          <option value="IN_PERSON">{TYPE_LABELS.IN_PERSON}</option>
+          <option value="ONLINE">{TYPE_LABELS.ONLINE}</option>
         </select>
       </label>
 
       <label>
         Reason
-        <textarea name="motif" value={form.motif} onChange={handleChange} />
+        <textarea name="reason" value={form.reason} onChange={handleChange} />
       </label>
 
       {shownError && <p className="appointments-error">{shownError}</p>}

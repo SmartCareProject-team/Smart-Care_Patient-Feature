@@ -35,11 +35,11 @@ export default function ProfilePage() {
     setError('');
     setMessage('');
 
-    if (!form.nom.trim() || !form.prenom.trim()) {
+    if (!form.lastName.trim() || !form.firstName.trim()) {
       setError('Last name and first name are required.');
       return;
     }
-    if (form.dateNaissance && new Date(form.dateNaissance) > new Date()) {
+    if (form.birthDate && new Date(form.birthDate) > new Date()) {
       setError('The date of birth cannot be in the future.');
       return;
     }
@@ -72,11 +72,11 @@ export default function ProfilePage() {
       <form className="profile-form" onSubmit={handleSubmit}>
         <label>
           Last name
-          <input name="nom" value={form.nom} onChange={handleChange} />
+          <input name="lastName" value={form.lastName} onChange={handleChange} />
         </label>
         <label>
           First name
-          <input name="prenom" value={form.prenom} onChange={handleChange} />
+          <input name="firstName" value={form.firstName} onChange={handleChange} />
         </label>
         <label>
           National ID (CIN)
@@ -86,23 +86,23 @@ export default function ProfilePage() {
           Date of birth
           <input
             type="date"
-            name="dateNaissance"
-            value={form.dateNaissance}
+            name="birthDate"
+            value={form.birthDate}
             max={today}
             onChange={handleChange}
           />
         </label>
         <label>
           Phone
-          <input name="telephone" value={form.telephone} onChange={handleChange} />
+          <input name="phone" value={form.phone} onChange={handleChange} />
         </label>
         <label>
           Address
-          <input name="adresse" value={form.adresse} onChange={handleChange} />
+          <input name="address" value={form.address} onChange={handleChange} />
         </label>
         <label>
           Blood group
-          <select name="groupeSanguin" value={form.groupeSanguin} onChange={handleChange}>
+          <select name="bloodType" value={form.bloodType} onChange={handleChange}>
             <option value="">-- Select --</option>
             {BLOOD_GROUPS.map((g) => (
               <option key={g} value={g}>
@@ -113,7 +113,7 @@ export default function ProfilePage() {
         </label>
         <label>
           Medical history
-          <textarea name="antecedents" value={form.antecedents} onChange={handleChange} />
+          <textarea name="medicalHistory" value={form.medicalHistory} onChange={handleChange} />
         </label>
         <label>
           Allergies

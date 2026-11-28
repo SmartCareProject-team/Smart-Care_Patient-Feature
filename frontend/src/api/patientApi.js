@@ -5,17 +5,16 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const MOCK_KEY = 'mockProfile';
 
 const emptyProfile = {
-  nom: '',
-  prenom: '',
+  firstName: '',
+  lastName: '',
   cin: '',
-  dateNaissance: '',
-  telephone: '',
-  adresse: '',
-  groupeSanguin: '',
-  antecedents: '',
+  birthDate: '',
+  phone: '',
+  address: '',
+  bloodType: '',
+  medicalHistory: '',
   allergies: '',
 };
-
 // Replace null/missing fields with '' so the form inputs stay controlled
 function normalize(data) {
   const result = {};

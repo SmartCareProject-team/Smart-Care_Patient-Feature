@@ -6,8 +6,9 @@ import './auth.css';
 export default function RegisterPage() {
   const navigate = useNavigate();
   const [form, setForm] = useState({
-    nom: '',
-    prenom: '',
+    lastName: '',
+    firstName: '',
+    cin: '',
     email: '',
     password: '',
     confirmPassword: '',
@@ -21,12 +22,18 @@ export default function RegisterPage() {
     e.preventDefault();
     setError('');
 
-    if (!form.nom.trim() || !form.prenom.trim() || !form.email.trim() || !form.password) {
+    if (
+      !form.lastName.trim() ||
+      !form.firstName.trim() ||
+      !form.cin.trim() ||
+      !form.email.trim() ||
+      !form.password
+    ) {
       setError('Please fill in all the fields.');
       return;
     }
-    if (form.password.length < 6) {
-      setError('The password must have at least 6 characters.');
+    if (form.password.length < 8) {
+      setError('The password must have at least 8 characters.');
       return;
     }
     if (form.password !== form.confirmPassword) {
@@ -37,8 +44,9 @@ export default function RegisterPage() {
     setLoading(true);
     try {
       await registerRequest({
-        nom: form.nom.trim(),
-        prenom: form.prenom.trim(),
+        firstName: form.firstName.trim(),
+        lastName: form.lastName.trim(),
+        cin: form.cin.trim(),
         email: form.email.trim(),
         password: form.password,
       });
@@ -56,11 +64,15 @@ export default function RegisterPage() {
       <form className="auth-form" onSubmit={handleSubmit}>
         <label>
           Last name
-          <input name="nom" value={form.nom} onChange={handleChange} />
+          <input name="lastName" value={form.lastName} onChange={handleChange} />
         </label>
         <label>
           First name
-          <input name="prenom" value={form.prenom} onChange={handleChange} />
+          <input name="firstName" value={form.firstName} onChange={handleChange} />
+        </label>
+        <label>
+          National ID (CIN)
+          <input name="cin" value={form.cin} onChange={handleChange} />
         </label>
         <label>
           E-mail

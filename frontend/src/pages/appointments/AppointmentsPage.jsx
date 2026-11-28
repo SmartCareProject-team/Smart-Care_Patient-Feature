@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { getAppointments, cancelAppointment } from '../../api/appointmentApi';
 import { getErrorMessage } from '../../api/authApi';
 import StatusBadge from '../../components/StatusBadge';
+import { TYPE_LABELS } from '../../constants/labels';
 import './appointments.css';
 
 export default function AppointmentsPage() {
@@ -69,19 +70,19 @@ export default function AppointmentsPage() {
           <tbody>
             {appointments.map((a) => (
               <tr key={a.id}>
-                <td>{new Date(a.dateHeure).toLocaleString()}</td>
+                <td>{new Date(a.dateTime).toLocaleString()}</td>
                 <td>
-                  {a.medecinNom || `Doctor #${a.medecinId}`}
-                  {a.specialiteNom ? ` (${a.specialiteNom})` : ''}
+                  {a.doctorName || `Doctor #${a.doctorId}`}
+                  {a.specialtyName ? ` (${a.specialtyName})` : ''}
                 </td>
-                <td>{a.type === 'EN_LIGNE' ? 'Online' : 'In person'}</td>
-                <td>{a.motif}</td>
+                <td>{TYPE_LABELS[a.type] ?? a.type}</td>
+                <td>{a.reason}</td>
                 <td>
                   <StatusBadge status={a.status} />
                 </td>
                 <td>
-                  {/* Edit and Cancel exist only while the status is EN_ATTENTE */}
-                  {a.status === 'EN_ATTENTE' && (
+                  {/* Edit and Cancel exist only while the status is PENDING */}
+                  {a.status === 'PENDING' && (
                     <div className="appointments-actions">
                       <Link to={`/appointments/${a.id}/edit`}>Edit</Link>
                       <button type="button" onClick={() => handleCancel(a.id)}>
