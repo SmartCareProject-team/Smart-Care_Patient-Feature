@@ -101,15 +101,15 @@ CREATE TABLE prescription_items (
 );
 
 CREATE TABLE chat_messages (
-    id             BIGSERIAL PRIMARY KEY,
-    appointment_id BIGINT       NOT NULL REFERENCES appointments(id) ON DELETE CASCADE,
-    sender_role    VARCHAR(255) NOT NULL CHECK (sender_role IN ('PATIENT', 'DOCTOR')),
-    content        TEXT         NOT NULL,
-    created_at     TIMESTAMP    NOT NULL DEFAULT NOW()
+    id              BIGSERIAL PRIMARY KEY,
+    consultation_id BIGINT    NOT NULL REFERENCES consultations(id) ON DELETE CASCADE,
+    sender_user_id  BIGINT    NOT NULL REFERENCES users(id),
+    content         TEXT      NOT NULL CHECK (char_length(content) <= 1000),
+    sent_at         TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX idx_appointments_patient ON appointments(patient_id);
 CREATE INDEX idx_appointments_doctor  ON appointments(doctor_id);
 CREATE INDEX idx_appointments_status  ON appointments(status);
 CREATE INDEX idx_items_prescription   ON prescription_items(prescription_id);
-CREATE INDEX idx_chat_appt_created    ON chat_messages(appointment_id, created_at);
+CREATE INDEX idx_chat_consultation    ON chat_messages(consultation_id, id);

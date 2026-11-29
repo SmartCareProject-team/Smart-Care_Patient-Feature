@@ -1,9 +1,9 @@
 -- Smart Care - seed.sql (owner: Dev 3)
--- Mots de passe (hashes BCrypt fournis par Arij, PR #10) :
+-- Passwords (BCrypt hashes provided by Arij, PR #10):
 --   patient@smartcare.tn  -> Patient123!
 --   doctor1/doctor2       -> Doctor123!
 --   admin@smartcare.tn    -> Admin123!
--- A executer apres schema.sql (base vide : les ids partent de 1).
+-- Run after schema.sql (empty database: ids start at 1).
 
 INSERT INTO users (email, password_hash, role) VALUES
  ('patient@smartcare.tn', '$2a$10$dFQJ0XcoUW3C7Sz8RqAASucQWMTjiUUVqM6vhM1/G7FAWyk4KUYEy', 'PATIENT'),
@@ -11,10 +11,10 @@ INSERT INTO users (email, password_hash, role) VALUES
  ('doctor2@smartcare.tn', '$2a$10$qroCHMJJHCuO0OVR/eOi/utSm8nZTR6GOnBHlDqe5DvjiB.Rltf2C', 'DOCTOR'),
  ('admin@smartcare.tn',   '$2a$10$KUMS7bD6JEAc7FbW608hcOMd8XYDCRvrQa02SL8mT2iKHOeBRJb..', 'ADMIN');
 
-INSERT INTO specialties (name) VALUES ('Médecine générale'), ('Cardiologie'), ('Dermatologie');
+INSERT INTO specialties (name) VALUES ('General medicine'), ('Cardiology'), ('Dermatology');
 
 INSERT INTO patients (user_id, first_name, last_name, cin, birth_date, phone, address, blood_type, medical_history, allergies) VALUES
- (1, 'Sara', 'Amri', '12345678', '2000-05-14', '22123456', 'Sidi Bouzid', 'O+', 'Asthme léger', 'Pénicilline');
+ (1, 'Sara', 'Amri', '12345678', '2000-05-14', '22123456', 'Sidi Bouzid', 'O+', 'Mild asthma', 'Penicillin');
 
 INSERT INTO doctors (user_id, first_name, last_name, specialty_id) VALUES
  (2, 'Karim', 'Ben Salah', 1),
@@ -22,24 +22,22 @@ INSERT INTO doctors (user_id, first_name, last_name, specialty_id) VALUES
 
 -- 1: PENDING | 2: ONLINE + CONFIRMED | 3: CANCELLED | 4: DONE
 INSERT INTO appointments (patient_id, doctor_id, date_time, type, status, reason) VALUES
- (1, 1, NOW() + INTERVAL '2 days',  'IN_PERSON', 'PENDING',   'Fièvre persistante'),
- (1, 2, NOW() + INTERVAL '3 days',  'ONLINE',    'CONFIRMED', 'Contrôle cardiaque'),
+ (1, 1, NOW() + INTERVAL '2 days',  'IN_PERSON', 'PENDING',   'Persistent fever'),
+ (1, 2, NOW() + INTERVAL '3 days',  'ONLINE',    'CONFIRMED', 'Heart check-up'),
  (1, 2, NOW() - INTERVAL '5 days',  'IN_PERSON', 'CANCELLED', 'Palpitations'),
- (1, 1, NOW() - INTERVAL '10 days', 'IN_PERSON', 'DONE',      'Consultation générale');
+ (1, 1, NOW() - INTERVAL '10 days', 'IN_PERSON', 'DONE',      'General check-up');
 
--- Pas de consultation pour le RDV 2 : GET /api/consultations/2/room la crée (room_name UUID).
+-- No consultation for appointment 2: GET /api/consultations/2/room creates it (room_name UUID),
+-- and the chat starts empty.
 INSERT INTO consultations (appointment_id, started_at, ended_at, diagnosis, notes, requested_exams) VALUES
  (4, NOW() - INTERVAL '10 days', NOW() - INTERVAL '10 days' + INTERVAL '25 minutes',
-  'Rhinopharyngite virale',
-  'Repos, hydratation. Contrôle si fièvre > 3 jours.',
-  'NFS, CRP');
+  'Viral nasopharyngitis',
+  'Rest and fluids. Come back if the fever lasts more than 3 days.',
+  'Full blood count, CRP');
 
 INSERT INTO prescriptions (consultation_id, issued_at, instructions) VALUES
- (1, NOW() - INTERVAL '10 days', 'Ne pas dépasser 3 g de paracétamol par jour.');
+ (1, NOW() - INTERVAL '10 days', 'Do not take more than 3 g of paracetamol per day.');
 
 INSERT INTO prescription_items (prescription_id, medication, dosage, frequency, duration) VALUES
- (1, 'Paracétamol', '1 g',   '1 comprimé toutes les 8 heures', '3 jours'),
- (1, 'Sérum physiologique', '2 gouttes par narine', '3 fois par jour', '5 jours');
-
-INSERT INTO chat_messages (appointment_id, sender_role, content) VALUES
- (2, 'DOCTOR', 'Bonjour, je vous retrouve dans la salle vidéo.');
+ (1, 'Paracetamol', '1 g', '1 tablet every 8 hours', '3 days'),
+ (1, 'Saline nasal spray', '2 sprays per nostril', '3 times a day', '5 days');
