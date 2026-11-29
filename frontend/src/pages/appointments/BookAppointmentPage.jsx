@@ -1,42 +1,49 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
 import { createAppointment } from '../../api/appointmentApi';
 import { getErrorMessage } from '../../api/authApi';
+import Button from '../../components/ui/Button';
+import { PageHeader } from '../../components/ui/Feedback';
+import { useToast } from '../../components/ui/Toast';
 import AppointmentForm from './AppointmentForm';
-import './appointments.css';
 
 export default function BookAppointmentPage() {
   const navigate = useNavigate();
-  const [error, setError] = useState('');
+  const toast = useToast();
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   const handleSubmit = async (payload) => {
     setSaving(true);
     setError('');
     try {
       await createAppointment(payload);
-      navigate('/appointments', {
-        state: { message: 'Appointment booked. Its status is pending.' },
-      });
+      toast.success('Appointment request sent');
+      navigate('/appointments');
     } catch (err) {
-      setError(getErrorMessage(err));
+      setError(
+        err.response?.status === 409
+          ? 'This time was just taken. Choose another one.'
+          : getErrorMessage(err)
+      );
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="appointments-page">
-      <h2>Book an appointment</h2>
-      <AppointmentForm
-        submitLabel="Book"
-        onSubmit={handleSubmit}
-        saving={saving}
-        error={error}
+    <>
+      <PageHeader
+        back={
+          <Button variant="ghost" size="sm" icon={ArrowLeft} to="/appointments" className="-ml-3 mb-3">
+            Appointments
+          </Button>
+        }
+        title="Book an appointment"
+        subtitle="Choose a specialty, a doctor and a time. The doctor will confirm your request."
       />
-      <p style={{ textAlign: 'center' }}>
-        <Link to="/appointments">Back to my appointments</Link>
-      </p>
-    </div>
+      <AppointmentForm submitLabel="Send request" onSubmit={handleSubmit} saving={saving} error={error} />
+    </>
   );
 }

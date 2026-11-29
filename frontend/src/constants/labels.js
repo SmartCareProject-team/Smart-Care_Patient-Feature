@@ -1,11 +1,11 @@
 export const STATUS_LABELS = {
-  PENDING: "En attente",
-  CONFIRMED: "Confirmé",
-  CANCELLED: "Annulé",
-  DONE: "Terminé",
+  PENDING: "Pending",
+  CONFIRMED: "Confirmed",
+  CANCELLED: "Cancelled",
+  DONE: "Completed",
 };
 
 export const TYPE_LABELS = {
-  IN_PERSON: "En présentiel",
-  ONLINE: "En ligne",
+  IN_PERSON: "In person",
+  ONLINE: "Online",
 };

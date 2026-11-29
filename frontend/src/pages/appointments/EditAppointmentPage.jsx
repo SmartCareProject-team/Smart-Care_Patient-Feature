@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
 import { getAppointments, updateAppointment } from '../../api/appointmentApi';
 import { getErrorMessage } from '../../api/authApi';
+import Button from '../../components/ui/Button';
+import { Alert, PageHeader, PageSkeleton } from '../../components/ui/Feedback';
+import { useToast } from '../../components/ui/Toast';
 import AppointmentForm from './AppointmentForm';
-import './appointments.css';
 
 export default function EditAppointmentPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const toast = useToast();
   const [appointment, setAppointment] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
@@ -28,11 +32,12 @@ export default function EditAppointmentPage() {
     setError('');
     try {
       await updateAppointment(id, payload);
-      navigate('/appointments', { state: { message: 'Appointment updated.' } });
+      toast.success('Appointment updated');
+      navigate('/appointments');
     } catch (err) {
       setError(
         err.response?.status === 409
-          ? 'This appointment can no longer be modified: its status is no longer pending.'
+          ? 'This appointment is no longer pending, or the time is already taken.'
           : getErrorMessage(err)
       );
     } finally {
@@ -41,33 +46,38 @@ export default function EditAppointmentPage() {
   };
 
   const back = (
-    <p style={{ textAlign: 'center' }}>
-      <Link to="/appointments">Back to my appointments</Link>
-    </p>
+    <Button variant="ghost" size="sm" icon={ArrowLeft} to="/appointments" className="-ml-3 mb-3">
+      Appointments
+    </Button>
   );
 
   if (loadError) {
     return (
-      <div className="appointments-page">
-        <p className="appointments-error">{loadError}</p>
+      <>
         {back}
-      </div>
+        <Alert>{loadError}</Alert>
+      </>
     );
-  }if (appointment.status !== 'PENDING') {
-    return <div className="appointments-page"><p>Loading...</p></div>;
   }
-  if (appointment.status !== 'EN_ATTENTE') {
+
+  if (!appointment) return <PageSkeleton />;
+
+  if (appointment.status !== 'PENDING') {
     return (
-      <div className="appointments-page">
-        <p className="appointments-error">Only pending appointments can be edited.</p>
+      <>
         {back}
-      </div>
+        <Alert type="info">Only pending appointments can be edited.</Alert>
+      </>
     );
   }
 
   return (
-    <div className="appointments-page">
-      <h2>Edit appointment</h2>
+    <>
+      <PageHeader
+        back={back}
+        title="Edit appointment"
+        subtitle="You can change the doctor, the time or the reason while the request is pending."
+      />
       <AppointmentForm
         initial={appointment}
         submitLabel="Save changes"
@@ -75,7 +85,6 @@ export default function EditAppointmentPage() {
         saving={saving}
         error={error}
       />
-      {back}
-    </div>
+    </>
   );
 }

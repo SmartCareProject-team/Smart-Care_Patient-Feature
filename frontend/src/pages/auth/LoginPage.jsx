@@ -1,14 +1,17 @@
 import { useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { loginRequest, getErrorMessage } from '../../api/authApi';
-import './auth.css';
+import { Input } from '../../components/ui/Field';
+import { Alert } from '../../components/ui/Feedback';
+import Button from '../../components/ui/Button';
+import AuthShell, { PasswordToggle } from './AuthShell';
 
 export default function LoginPage() {
   const { isAuthenticated, login } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
   const [form, setForm] = useState({ email: '', password: '' });
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -20,7 +23,7 @@ export default function LoginPage() {
     e.preventDefault();
     setError('');
     if (!form.email.trim() || !form.password) {
-      setError('Please enter your e-mail and password.');
+      setError('Enter your email and password.');
       return;
     }
     setLoading(true);
@@ -36,28 +39,43 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="auth-page">
-      <h2>Login</h2>
-      {location.state?.registered && (
-        <p className="auth-success">Account created. You can log in now.</p>
-      )}
-      <form className="auth-form" onSubmit={handleSubmit}>
-        <label>
-          E-mail
-          <input type="email" name="email" value={form.email} onChange={handleChange} />
-        </label>
-        <label>
-          Password
-          <input type="password" name="password" value={form.password} onChange={handleChange} />
-        </label>
-        {error && <p className="auth-error">{error}</p>}
-        <button type="submit" disabled={loading}>
-          {loading ? 'Logging in...' : 'Log in'}
-        </button>
+    <AuthShell
+      title="Log in"
+      subtitle="Access your appointments, medical record and prescriptions."
+      footer={
+        <>
+          New to SmartCare?{' '}
+          <Link to="/register" className="font-semibold text-brand-700 underline-offset-4 hover:underline">
+            Create an account
+          </Link>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+        {error && <Alert>{error}</Alert>}
+        <Input
+          label="Email address"
+          name="email"
+          type="email"
+          autoComplete="email"
+          placeholder="patient@smartcare.tn"
+          value={form.email}
+          onChange={handleChange}
+        />
+        <Input
+          label="Password"
+          name="password"
+          type={showPassword ? 'text' : 'password'}
+          autoComplete="current-password"
+          placeholder="••••••••"
+          value={form.password}
+          onChange={handleChange}
+          trailing={<PasswordToggle visible={showPassword} onToggle={() => setShowPassword((v) => !v)} />}
+        />
+        <Button type="submit" size="lg" loading={loading} className="w-full">
+          Log in
+        </Button>
       </form>
-      <p className="auth-link">
-        No account yet? <Link to="/register">Create one</Link>
-      </p>
-    </div>
+    </AuthShell>
   );
 }
