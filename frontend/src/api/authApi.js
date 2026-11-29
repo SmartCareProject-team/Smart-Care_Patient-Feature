@@ -8,7 +8,7 @@ export async function loginRequest({ email, password }) {
     await wait(500);
     // Mock: the password "wrong" simulates a failed login
     if (password === 'wrong') {
-      throw { response: { status: 401, data: { message: 'Invalid e-mail or password.' } } };
+      throw { response: { status: 401, data: { message: 'Invalid email or password.' } } };
     }
     return { token: 'mock-token', role: 'PATIENT', patientId: 1 };
   }

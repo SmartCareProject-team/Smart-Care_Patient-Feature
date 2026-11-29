@@ -20,8 +20,8 @@ const MOCK_DOCTORS = [
 // One appointment per status, like the seed data planned by the team
 function seed() {
   return [
-    { id: 1, doctorId: 1, specialtyId: 1, dateTime: '2026-12-01T10:00:00', type: 'ONLINE', reason: 'Follow-up', status: 'PENDING' },
-    { id: 2, doctorId: 2, specialtyId: 2, dateTime: '2026-12-03T14:30:00', type: 'IN_PERSON', reason: 'Skin check', status: 'CONFIRMED' },
+    { id: 1, doctorId: 1, specialtyId: 1, dateTime: '2026-12-01T10:00:00', type: 'ONLINE', reason: 'Treatment follow-up', status: 'PENDING' },
+    { id: 2, doctorId: 2, specialtyId: 2, dateTime: '2026-12-03T14:30:00', type: 'IN_PERSON', reason: 'Mole check', status: 'CONFIRMED' },
     { id: 3, doctorId: 3, specialtyId: 3, dateTime: '2026-11-10T09:00:00', type: 'IN_PERSON', reason: 'General check-up', status: 'DONE' },
     { id: 4, doctorId: 3, specialtyId: 3, dateTime: '2026-11-15T11:00:00', type: 'ONLINE', reason: 'Headaches', status: 'CANCELLED' },
   ];
@@ -58,9 +58,8 @@ function conflict() {
   };
 }
 
-// The contract says "status"; accept "statut" too until Dev 2 confirms
 function normalize(a) {
-  return { ...a, status: a.status ?? a.statut };
+  return a;
 }
 
 export async function getSpecialties() {
