@@ -1,16 +1,50 @@
-# React + Vite
+# SmartCare frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React website for the SmartCare patient module.
 
-Currently, two official plugins are available:
+## Run
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # production build in dist/
+```
 
-## React Compiler
+## Mock mode
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+By default the site uses fake data, so it works without the backend: any email and password log in as the test patient (Sara Amri).
 
-## Expanding the Oxlint configuration
+To use the real backend, create `frontend/.env.local` (never committed):
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+```
+VITE_USE_MOCK=false
+VITE_API_URL=http://localhost:8080/api
+```
+
+Restart `npm run dev` after changing it. Docker Compose sets these values automatically.
+
+## Stack
+
+- **React** + **Vite**
+- **Tailwind CSS** for styling. All colors and fonts are defined at the top of `src/index.css`: change `--color-brand-*` there to change the main color everywhere.
+- **React Router** for pages, **Axios** for API calls (the JWT token is added automatically)
+- Fonts: Source Serif 4 (titles), Hanken Grotesk (text), Bricolage Grotesque (SmartCare wordmark)
+- Icons: Lucide
+
+## Structure
+
+```
+src/
+├── api/              one file per feature; each call has a mock version
+├── auth/             login state and protected routes
+├── components/
+│   ├── ui/           shared building blocks: Button, Card, Field, Avatar, Toast, Modal...
+│   └── layout/       sidebar layout and SmartCare wordmark
+├── constants/        status and type labels
+├── pages/            one folder per page
+└── utils/            date formatting and medical helpers
+```
+
+## Photos
+
+Doctor photos and the login photo are loaded from `public/images/`. See `public/images/README.txt` for the file names. If a photo is missing, the page shows initials or a plain panel instead.

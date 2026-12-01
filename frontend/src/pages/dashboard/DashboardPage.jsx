@@ -80,9 +80,11 @@ export default function DashboardPage() {
   }, []);
 
   const { next, later } = useMemo(() => {
-    const now = new Date();
+    // Count from the start of today, so a visit later today stays "next" even once its hour has passed
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
     const active = (appointments || [])
-      .filter((a) => isUpcoming(a) && new Date(a.dateTime) >= now)
+      .filter((a) => isUpcoming(a) && new Date(a.dateTime) >= startOfToday)
       .sort((a, b) => a.dateTime.localeCompare(b.dateTime));
     return { next: active[0], later: active.slice(1, 5) };
   }, [appointments]);
