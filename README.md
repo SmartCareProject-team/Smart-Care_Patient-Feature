@@ -15,7 +15,7 @@
 
 Patients create an account, book an in-person or online visit with a doctor of the right specialty, follow the status of each appointment, join a private video consultation with chat, and find their medical history and prescriptions afterwards, ready to download as a PDF.
 
-![Patient dashboard](docs/screenshots/dashboard.png)
+![Patient dashboard](docs/screenshots/dashboard.jpeg)
 
 ---
 
@@ -74,16 +74,19 @@ Patients create an account, book an in-person or online visit with a doctor of t
 
 | Log in | Book an appointment |
 |---|---|
-| ![Login](docs/screenshots/login.png) | ![Booking](docs/screenshots/booking.png) |
+| ![Login](docs/screenshots/login.jpeg) | ![Booking](docs/screenshots/booking.jpeg) |
 
 | Appointments | Medical record |
 |---|---|
-| ![Appointments](docs/screenshots/appointments.png) | ![Medical record](docs/screenshots/medical-record.png) |
+| ![Appointments](docs/screenshots/appointments.jpeg) | ![Medical record](docs/screenshots/medical-record.jpeg) |
 
 | Prescriptions | Video consultation |
 |---|---|
-| ![Prescriptions](docs/screenshots/prescriptions.png) | ![Video consultation](docs/screenshots/video-consultation.png) |
+| ![Prescriptions](docs/screenshots/prescriptions.jpeg) | ![Video consultation](docs/screenshots/video-consultation.jpeg) |
 
+| My profile |
+|---|
+| ![My profile](docs/screenshots/profile.jpeg) |
 ---
 
 ## Appointment lifecycle

@@ -41,3 +41,10 @@ INSERT INTO prescriptions (consultation_id, issued_at, instructions) VALUES
 INSERT INTO prescription_items (prescription_id, medication, dosage, frequency, duration) VALUES
  (1, 'Paracetamol', '1 g', '1 tablet every 8 hours', '3 days'),
  (1, 'Saline nasal spray', '2 sprays per nostril', '3 times a day', '5 days');
+
+-- Dermatology doctor (user id 5, after the admin)
+INSERT INTO users (email, password_hash, role) VALUES
+ ('doctor3@smartcare.tn', '$2a$10$qroCHMJJHCuO0OVR/eOi/utSm8nZTR6GOnBHlDqe5DvjiB.Rltf2C', 'DOCTOR');
+INSERT INTO doctors (user_id, first_name, last_name, specialty_id) VALUES
+ ((SELECT id FROM users WHERE email = 'doctor3@smartcare.tn'), 'Nadia', 'Mansour',
+  (SELECT id FROM specialties WHERE name = 'Dermatology'));
